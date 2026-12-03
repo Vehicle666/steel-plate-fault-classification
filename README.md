@@ -78,7 +78,7 @@ Notebook sẽ:
 
 ### Chống overfitting và đánh giá
 
-- Chia dữ liệu phân tầng thành **60% train / 20% validation / 20% test**.
+- Chia dữ liệu phân tầng thành **70% train / 15% validation / 15% test**.
 - Chỉ train trên train; scaler cũng chỉ fit trên train. Chọn mô hình bằng **validation macro-F1**.
 - Chỉ đánh giá test **một lần**, sau khi đã chọn mô hình; model cuối được fit lại trên train + validation.
 - Random Forest/Extra Trees giới hạn độ sâu, số mẫu lá và số đặc trưng mỗi lần chia; k-NN dùng 7 láng giềng đồng trọng số.
@@ -110,8 +110,31 @@ python -m src.train                  # huấn luyện + đánh giá
 python -m src.train --resume         # train tiếp từ checkpoint
 python -m src.train --push           # tự commit & push sau mỗi mô hình
 python -m src.train --no-save        # chạy thử đầy đủ nhưng không ghi artifact
-python -m src.train --test-size 0.2 --validation-size 0.2 --random-state 7
+python -m src.train --test-size 0.15 --validation-size 0.15 --random-state 7
 ```
+
+### Demo model trên web
+
+Sau khi train với cấu hình mặc định, chạy:
+
+```powershell
+streamlit run app.py
+```
+
+App có 2 tab:
+
+- **Dự đoán dữ liệu mới:** bấm **Browse files**, mở thư mục [data/incoming/](data/incoming/) và chọn một file CSV mẫu (hoặc file dữ liệu thật lấy từ nơi khác). App đọc 27 đặc trưng, dự đoán loại lỗi, hiển thị độ tin cậy, xác suất theo lớp và cho tải kết quả về.
+- **Đánh giá trên tập test:** xem accuracy, balanced accuracy, F1-macro, F1-weighted và confusion matrix của mô hình trên tập test.
+
+File CSV cần có header và đủ 27 cột đặc trưng; cột nhãn thật `Nhan_thuc_te` là tuỳ chọn. File không header (27/28/34 cột) và file gốc UCI cũng được hỗ trợ. Nhãn thật chỉ dùng để đối chiếu, không được đưa vào model. Tập test chỉ dùng để đánh giá, không dùng để tinh chỉnh model. Demo này nhận dữ liệu dạng bảng, không nhận ảnh.
+
+Để có URL miễn phí trên Streamlit Community Cloud:
+
+1. Commit và push source, `requirements.txt`, `models/best_model.joblib` cùng dữ liệu cần thiết lên GitHub.
+2. Đăng nhập Streamlit Community Cloud bằng GitHub và chọn **Create app**.
+3. Chọn repository này, branch `main`, file `app.py`, rồi deploy.
+
+Sau khi deploy, ứng dụng sẽ có URL dạng `https://<ten-app>.streamlit.app`. Mỗi lần cập nhật code/model, push thay đổi lên GitHub để app tự deploy lại.
 
 Kết quả sinh ra:
 
@@ -131,6 +154,7 @@ Kết quả sinh ra:
 │   └── train_state.json              # trạng thái train để --resume
 ├── data/
 │   ├── raw/                          # dataset gốc UCI (có commit, < 1 MB)
+│   ├── incoming/                     # file CSV mẫu để thử dự đoán dữ liệu mới
 │   └── processed/                    # dữ liệu trung gian (không commit)
 ├── models/                           # model cuối đã huấn luyện (được push)
 ├── notebooks/
@@ -154,7 +178,7 @@ Kết quả sinh ra:
 
 1. Đọc `Faults.NNA` (tab-separated, không header), gán tên cột từ `Faults27x7_var`.
 2. Chuyển 7 cột one-hot → 1 nhãn (`Other_Faults`, `Bumps`, ...).
-3. Chia **stratified 60/20/20** thành train, validation và test.
+3. Chia **stratified 70/15/15** thành train, validation và test.
 4. Chuẩn hoá `StandardScaler` trong `Pipeline` (fit trên train; fit train+validation cho mô hình cuối).
 5. Mỗi mô hình bọc `OneVsRestClassifier` → 7 bộ phân loại nhị phân; Gradient Boosting dừng sớm.
 6. Chọn mô hình theo validation macro-F1; test chỉ đánh giá mô hình đã chọn.
